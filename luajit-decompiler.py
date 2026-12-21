@@ -6794,7 +6794,7 @@ class Ast:
                     block[i].instruction.label = block[i - 1].instruction.label
                     i -= 1
                     del block[i]
-                    j += 1
+                    # Revisit the same target so its table can be inlined next.
                     continue
 
                 if (
@@ -13019,15 +13019,16 @@ class Ast:
                 AST_BINARY_OPERATION.AST_BINARY_EXPONENTATION,
                 AST_BINARY_OPERATION.AST_BINARY_MODULO,
             ):
+                # Only literals store a numeric value. Leave nested expressions
+                # such as (1 / 0) - (1 / 0) for LuaJIT to evaluate.
+                left = expression.binary_operation.left_operand.constant
+                right = expression.binary_operation.right_operand.constant
                 if (
-                    Ast.get_constant_type(expression.binary_operation.left_operand)
-                    != CONSTANT_TYPE.NUMBER_CONSTANT
-                    or Ast.get_constant_type(expression.binary_operation.right_operand)
-                    != CONSTANT_TYPE.NUMBER_CONSTANT
+                    left is None or left.type != AST_CONSTANT.AST_CONSTANT_NUMBER
+                    or right is None or right.type != AST_CONSTANT.AST_CONSTANT_NUMBER
                 ):
                     return CONSTANT_TYPE.INVALID_CONSTANT
-                l = expression.binary_operation.left_operand.constant.number
-                r = expression.binary_operation.right_operand.constant.number
+                l, r = left.number, right.number
                 if op == AST_BINARY_OPERATION.AST_BINARY_ADDITION:
                     number = l + r
                 elif op == AST_BINARY_OPERATION.AST_BINARY_SUBTRACTION:
@@ -13035,6 +13036,12 @@ class Ast:
                 elif op == AST_BINARY_OPERATION.AST_BINARY_MULTIPLICATION:
                     number = l * r
                 elif op == AST_BINARY_OPERATION.AST_BINARY_DIVISION:
+                    if r == 0.0:
+                        # LuaJIT yields NaN for 0/0 and infinity for nonzero/0.
+                        # Only infinity is a valid numeric constant here.
+                        if l == 0.0:
+                            return CONSTANT_TYPE.INVALID_CONSTANT
+                        return CONSTANT_TYPE.NUMBER_CONSTANT
                     number = l / r
                 elif op == AST_BINARY_OPERATION.AST_BINARY_EXPONENTATION:
                     number = math.pow(l, r)

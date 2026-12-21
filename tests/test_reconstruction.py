@@ -99,6 +99,17 @@ end
 '''
 
 CASES = {
+    "nan_fallback": "local value = a or 0 / 0; return value == value",
+    "infinite_fallbacks": "return a or 1 / 0, b or -1 / 0",
+    "nan_from_infinities": "local value = a or (1 / 0 - 1 / 0); return value == value",
+    "indexed_multi_assignment": (
+        "local x, y = {}, {1}; x[#x + 1], y[#y + 1] = a, b; "
+        "return x[1], y[1], y[2]"
+    ),
+    "three_indexed_targets": (
+        "local t, keys = {}, {1, 2, 3}; t[keys[1]], t[keys[2]], t[keys[3]] = a, b, c; "
+        "return t[1], t[2], t[3]"
+    ),
     "and_or_values": "return a and b or c",
     "nested_values": "return (a or b) and (b or c) or a",
     "boolean_values": "return (a and not b) or (c and a)",
